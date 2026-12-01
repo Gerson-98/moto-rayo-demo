@@ -17,10 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!sesion) return;
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const resumenRespaldo = document.getElementById('resumen-respaldo');
   const mensajeExportar = document.getElementById('mensaje-exportar');
@@ -197,7 +194,7 @@ async function exportarRespaldo() {
 
   URL.revokeObjectURL(url);
 
-  localStorage.setItem('ventpro_ultimo_respaldo', String(Date.now()));
+  localStorage.setItem('moto_rayo_ultimo_respaldo', String(Date.now()));
 }
 
 function nombreFechaHoy() {

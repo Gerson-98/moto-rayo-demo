@@ -9,10 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
   Auth.aplicarPermisosNav(sesion);
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   // El cajero no ve montos, totales, listado de ventas, historial de cierres
   // ni puede cerrar caja: eso es solo del administrador. Lo marcado con

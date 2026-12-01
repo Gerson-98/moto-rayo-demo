@@ -6,7 +6,7 @@
 const DemoDatos = (() => {
   const USUARIO = 'demo';
   const PASSWORD = 'demo';
-  const VERSION_CATALOGO = '3';
+  const VERSION_CATALOGO = '4';
   const CLAVE_VERSION = 'moto-rayo-catalogo';
 
   // Nombres del catálogo anterior, para reemplazarlos en quien ya abrió la demo.
@@ -15,7 +15,69 @@ const DemoDatos = (() => {
     'Pastillas de freno delanteras', 'Balatas de freno trasero', 'Cadena de transmisión 428H',
     'Kit de arrastre (cadena, piñón y corona)', 'Bujía NGK CR7HSA', 'Batería 12V 5Ah',
     'Llanta trasera 90/90-18',
+    'Aceite Motul 3000 4T 20W-50, 1 L',
+    'Aceite sintético Castrol Power1 10W-40, 1 L',
+    'Filtro de aceite Honda CG 125/150',
+    'Filtro de aire CG 150',
+    'Bujía NGK CR7HSA',
+    'Foco de faro H4 35/35 W',
+    'Batería YTX5L-BS 12 V 5 Ah',
+    'Pastillas de freno delanteras Pulsar 180',
+    'Zapatas (balatas) traseras CG 125',
+    'Cadena DID 428H, 120 eslabones',
+    'Kit de arrastre 428H 14T/43T CG 150',
+    'Cable de clutch universal',
+    'Amortiguador trasero 330 mm (par)',
+    'Llanta trasera 90/90-18',
   ];
+
+  // Catálogo con foto real: [nombre, categoría, precio, foto, sku, ubicación, existencia, compatibles]
+  // Compatibles: 'Marca|Modelo|desde|hasta' o '*' (universal).
+  const CATALOGO = [
+    ['Llanta trasera 90/90-18 uso diario', 'Llantas', 320, 'llanta-trasera', 'LL-9090-18', 'A-01', 8, ['Honda|CG 150|2015|2024', 'Suzuki|GN 125|2010|2024', 'Italika|FT 150|2014|2024']],
+    ['Llanta delantera 2.75-18', 'Llantas', 265, 'llanta-delantera', 'LL-275-18', 'A-01', 10, ['Honda|CG 150|2015|2024', 'Yamaha|YBR 125|2012|2024', 'Suzuki|GN 125|2010|2024']],
+    ['Llanta 3.00-18 uso mixto', 'Llantas', 345, 'llanta-mixta', 'LL-300-18', 'A-02', 6, ['Honda|XR 150L|2016|2024', 'Yamaha|XTZ 125|2012|2024']],
+    ['Tubo (neumático) 2.75/3.00-18', 'Llantas', 48, 'tubo-neumatico', 'TB-300-18', 'A-03', 24, ['*']],
+    ['Disco de freno delantero 240 mm', 'Frenos', 310, 'disco-delantero', 'FR-DSC-240', 'B-04', 4, ['Bajaj|Pulsar 180|2012|2024', 'TVS|Apache 160|2016|2024']],
+    ['Disco de freno trasero 220 mm', 'Frenos', 285, 'disco-trasero', 'FR-DSC-220', 'B-04', 3, ['Bajaj|Pulsar 180|2015|2024', 'Yamaha|FZ 150|2014|2024']],
+    ['Cadena reforzada 428H, 120 eslabones', 'Transmisión', 148, 'cadena-428', 'TR-428H-120', 'C-02', 15, ['*']],
+    ['Kit de arrastre 428H 14T/43T', 'Transmisión', 285, 'kit-arrastre', 'TR-KIT-1443', 'C-01', 7, ['Honda|CG 150|2015|2024', 'Italika|FT 150|2014|2024']],
+    ['Lubricante de cadena en spray 400 ml', 'Lubricantes', 58, 'lubricante-cadena', 'LU-CAD-400', 'D-03', 20, ['*']],
+    ['Pastillas de freno delanteras', 'Frenos', 75, 'pastillas-delanteras', 'FR-PST-D01', 'B-02', 18, ['Bajaj|Pulsar 180|2012|2024', 'Yamaha|FZ 150|2014|2024', 'TVS|Apache 160|2016|2024']],
+    ['Pastillas de freno traseras', 'Frenos', 68, 'pastillas-traseras', 'FR-PST-T01', 'B-02', 12, ['Bajaj|Pulsar 180|2015|2024', 'Yamaha|FZ 150|2014|2024']],
+    ['Zapatas (balatas) traseras', 'Frenos', 55, 'zapatas-traseras', 'FR-ZAP-T01', 'B-03', 16, ['Honda|CG 150|2015|2024', 'Suzuki|GN 125|2010|2024', 'Yamaha|YBR 125|2012|2024', 'Bajaj|Boxer 150|2016|2024']],
+    ['Bujía estándar CR7HSA', 'Encendido', 28, 'bujia', 'EN-BUJ-CR7', 'E-01', 40, ['Honda|CG 150|2015|2024', 'Suzuki|GN 125|2010|2024', 'Italika|FT 150|2014|2024', 'Honda|Navi 110|2018|2024']],
+    ['Bujía de iridio (alto rendimiento)', 'Encendido', 85, 'bujia-iridio', 'EN-BUJ-IR9', 'E-01', 14, ['Yamaha|FZ 150|2014|2024', 'Bajaj|Pulsar 180|2012|2024', 'TVS|Apache 160|2016|2024']],
+    ['Aceite 4T 20W-50 mineral, galón', 'Lubricantes', 185, 'aceite-4t', 'LU-4T-2050G', 'D-01', 22, ['*']],
+    ['Filtro de aceite (cartucho)', 'Filtros', 32, 'filtro-aceite', 'FI-ACE-150', 'D-02', 30, ['Honda|CG 150|2015|2024', 'Honda|XR 150L|2016|2024', 'Suzuki|GN 125|2010|2024']],
+    ['Filtro de aire tipo cono', 'Filtros', 95, 'filtro-aire', 'FI-AIR-CON', 'D-02', 9, ['*']],
+    ['Batería 12 V 5 Ah sellada', 'Eléctrico', 245, 'bateria', 'EL-BAT-5AH', 'E-03', 6, ['Honda|CG 150|2015|2024', 'Yamaha|YBR 125|2012|2024', 'Italika|FT 150|2014|2024', 'Bajaj|Boxer 150|2016|2024']],
+    ['Espejo retrovisor cromado (par)', 'Accesorios', 95, 'espejo-cromado', 'AC-ESP-CRO', 'F-01', 10, ['*']],
+    ['Espejo retrovisor negro (par)', 'Accesorios', 75, 'espejo-negro', 'AC-ESP-NEG', 'F-01', 12, ['*']],
+    ['Casco doble propósito con visor', 'Cascos', 650, 'casco-cross', 'CA-DP-001', 'G-01', 5, ['*']],
+    ['Casco integral estilo retro', 'Cascos', 590, 'casco-retro', 'CA-RET-001', 'G-01', 4, ['*']],
+    ['Faro delantero LED (par)', 'Eléctrico', 210, 'faro-led', 'EL-FAR-LED', 'E-04', 5, ['Yamaha|FZ 150|2017|2024', 'Bajaj|Pulsar 180|2018|2024']],
+    ['Foco de faro H4 35/35 W', 'Eléctrico', 25, 'foco-h4', 'EL-FOC-H4', 'E-02', 35, ['*']],
+    ['Stop trasero completo', 'Eléctrico', 120, 'stop-trasero', 'EL-STP-001', 'E-04', 6, ['Honda|CG 150|2015|2024', 'Suzuki|GN 125|2010|2024']],
+    ['Guantes de cuero', 'Accesorios', 165, 'guantes-cuero', 'AC-GUA-CUE', 'G-02', 8, ['*']],
+    ['Guantes con protecciones', 'Accesorios', 240, 'guantes-racing', 'AC-GUA-PRO', 'G-02', 6, ['*']],
+    ['Guantes touring', 'Accesorios', 135, 'guantes-touring', 'AC-GUA-TOU', 'G-02', 9, ['*']],
+    ['Amortiguador trasero 330 mm (par)', 'Suspensión', 295, 'amortiguador', 'SU-AMO-330', 'C-04', 4, ['Honda|CG 150|2015|2024', 'Italika|FT 150|2014|2024', 'Bajaj|Boxer 150|2016|2024']],
+    ['Silenciador de escape cromado', 'Escape', 420, 'escape', 'ES-SIL-CRO', 'C-05', 3, ['Suzuki|GN 125|2010|2024', 'Honda|CG 150|2015|2024']],
+    ['Manubrio cromado con puños', 'Controles', 175, 'manubrio', 'CO-MAN-CRO', 'F-02', 5, ['*']],
+    ['Juego de palancas freno y clutch', 'Controles', 98, 'palancas', 'CO-PAL-001', 'F-03', 11, ['Honda|CG 150|2015|2024', 'Honda|XR 150L|2016|2024', 'Yamaha|YBR 125|2012|2024']],
+  ];
+
+  // Motos que se ofrecen en el filtro de compatibilidad: marca → modelo → [desde, hasta].
+  const MOTOS = {
+    Bajaj: { 'Boxer 150': [2016, 2024], 'Pulsar 180': [2012, 2024] },
+    Honda: { 'CG 150': [2015, 2024], 'Navi 110': [2018, 2024], 'XR 150L': [2016, 2024] },
+    Italika: { 'FT 150': [2014, 2024] },
+    Suzuki: { 'GN 125': [2010, 2024] },
+    TVS: { 'Apache 160': [2016, 2024] },
+    Yamaha: { 'FZ 150': [2014, 2024], 'XTZ 125': [2012, 2024], 'YBR 125': [2012, 2024] },
+  };
+
 
   // [nombre, categoría, precio en quetzales, dibujo]
   const PRODUCTOS = [
@@ -68,14 +130,22 @@ const DemoDatos = (() => {
     return new Blob([svg], { type: 'image/svg+xml' });
   }
 
+  async function fotoProducto(clave) {
+    try {
+      const r = await fetch('img/productos/' + clave + '.webp');
+      if (r.ok) return await r.blob();
+    } catch (e) { /* sin red ni caché */ }
+    return null;
+  }
+
   async function agregarCatalogo(existentes = []) {
     const ahora = Date.now();
-    for (const [nombre, categoria, precio, dibujo] of PRODUCTOS) {
+    for (const [nombre, categoria, precio, foto, sku, ubicacion, existencia, compatibles] of CATALOGO) {
       if (existentes.includes(nombre)) continue;
-      await DB.agregar(DB.STORES.PRODUCTOS, {
-        nombre, precio, categoria, activo: true, creadoEn: ahora,
-        imagenBlob: imagenProducto(dibujo),
-      });
+      const producto = { nombre, precio, categoria, sku, ubicacion, existencia, compatibles, activo: true, creadoEn: ahora };
+      const blob = await fotoProducto(foto);
+      if (blob) producto.imagenBlob = blob;
+      await DB.agregar(DB.STORES.PRODUCTOS, producto);
     }
   }
 
@@ -91,7 +161,7 @@ const DemoDatos = (() => {
     if (await Auth.existeAlgunUsuario()) return false;
 
     const admin = await Auth.crearUsuario({
-      nombre: 'Administrador Demo', usuario: USUARIO, password: PASSWORD, rol: 'administrador',
+      nombre: 'Don Carlos (dueño)', usuario: USUARIO, password: PASSWORD, rol: 'administrador',
     });
 
     await DB.actualizar(DB.STORES.AJUSTES, {
@@ -119,12 +189,10 @@ const DemoDatos = (() => {
   async function actualizarCatalogo() {
     if (versionGuardada() === VERSION_CATALOGO) return;
     const productos = await DB.obtenerTodos(DB.STORES.PRODUCTOS);
-    const nuevos = PRODUCTOS.map((p) => p[0]);
+    const nuevos = CATALOGO.map((p) => p[0]);
     const viejos = productos.filter((p) => NOMBRES_ANTERIORES.includes(p.nombre) && !nuevos.includes(p.nombre));
-    if (viejos.length > 0) {
-      for (const p of viejos) await DB.eliminar(DB.STORES.PRODUCTOS, p.id);
-      await agregarCatalogo(productos.map((p) => p.nombre));
-    }
+    for (const p of viejos) await DB.eliminar(DB.STORES.PRODUCTOS, p.id);
+    await agregarCatalogo(productos.filter((p) => !viejos.includes(p)).map((p) => p.nombre));
     guardarVersion();
   }
 
@@ -133,10 +201,15 @@ const DemoDatos = (() => {
     const existente = await DB.obtenerUnoPorIndice(DB.STORES.USUARIOS, 'usuario', USUARIO);
     if (!existente) {
       await Auth.crearUsuario({
-        nombre: 'Administrador Demo', usuario: USUARIO, password: PASSWORD, rol: 'administrador',
+        nombre: 'Don Carlos (dueño)', usuario: USUARIO, password: PASSWORD, rol: 'administrador',
       });
+    }
+    // Un cajero de ejemplo para mostrar el cambio de perfil.
+    const cajero = await DB.obtenerUnoPorIndice(DB.STORES.USUARIOS, 'usuario', 'cajero');
+    if (!cajero) {
+      await Auth.crearUsuario({ nombre: 'Luis (cajero)', usuario: 'cajero', password: 'cajero', rol: 'cajero' });
     }
   }
 
-  return { USUARIO, PASSWORD, sembrar, actualizarCatalogo, asegurarCuentaDemo };
+  return { USUARIO, PASSWORD, MOTOS, sembrar, actualizarCatalogo, asegurarCuentaDemo };
 })();

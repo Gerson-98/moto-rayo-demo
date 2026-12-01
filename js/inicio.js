@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!sesion) return;
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
+  Auth.aplicarPermisosNav(sesion);
 
   if (typeof VERSION_SW !== 'undefined') {
     document.getElementById('inicio-version').textContent = `Versión ${VERSION_SW}`;
@@ -18,10 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('boton-inicio-usuarios').classList.remove('oculto');
   }
 
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const esAdminInicio = Auth.esAdministrador(sesion);
   if (!esAdminInicio) {

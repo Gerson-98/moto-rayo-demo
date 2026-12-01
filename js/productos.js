@@ -8,10 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
   Auth.aplicarPermisosNav(sesion);
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const listaEl = document.getElementById('lista-productos');
   const estadoVacioEl = document.getElementById('estado-vacio');
@@ -25,6 +22,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const campoId = document.getElementById('producto-id');
   const campoNombre = document.getElementById('producto-nombre');
   const campoPrecio = document.getElementById('producto-precio');
+  const campoSku = document.getElementById('producto-sku');
+  const campoUbicacion = document.getElementById('producto-ubicacion');
+  const campoExistencia = document.getElementById('producto-existencia');
   const campoCategoria = document.getElementById('producto-categoria');
   const campoCategoriaSelect = document.getElementById('producto-categoria-select');
   const botonNuevaCategoria = document.getElementById('boton-nueva-categoria');
@@ -60,7 +60,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   function filtrarPorBusqueda(productos, texto) {
     const busqueda = normalizarTexto(texto.trim());
     if (!busqueda) return productos;
-    return productos.filter((p) => normalizarTexto(p.nombre).includes(busqueda));
+    return productos.filter((p) =>
+      normalizarTexto([p.nombre, p.sku, p.ubicacion, p.categoria].filter(Boolean).join(' ')).includes(busqueda)
+    );
   }
 
   document.getElementById('boton-nuevo-producto').addEventListener('click', () => {
@@ -157,6 +159,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const nombre = campoNombre.value.trim();
     const precio = parseFloat(campoPrecio.value);
     const categoria = campoCategoria.value.trim();
+    const sku = campoSku.value.trim().toUpperCase();
+    const ubicacion = campoUbicacion.value.trim().toUpperCase();
+    const existenciaTexto = campoExistencia.value.trim();
+    const existencia = existenciaTexto === '' ? null : Math.max(0, parseInt(existenciaTexto, 10) || 0);
 
     if (!nombre) {
       mostrarErrorProducto('El nombre es obligatorio.');
@@ -180,6 +186,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         producto.nombre = nombre;
         producto.precio = precio;
         producto.categoria = categoria || '';
+        producto.sku = sku;
+        producto.ubicacion = ubicacion;
+        if (existencia === null) delete producto.existencia; else producto.existencia = existencia;
         delete producto.imagenBlob;
         if (blobFotoSeleccionada) {
           producto.imagenBlob = blobFotoSeleccionada;
@@ -190,6 +199,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           nombre,
           precio,
           categoria: categoria || '',
+          sku,
+          ubicacion,
+          ...(existencia === null ? {} : { existencia }),
+          compatibles: ['*'],
           activo: true,
           creadoEn: Date.now(),
         };
@@ -225,6 +238,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       campoId.value = producto.id;
       campoNombre.value = producto.nombre;
       campoPrecio.value = producto.precio;
+      campoSku.value = producto.sku || '';
+      campoUbicacion.value = producto.ubicacion || '';
+      campoExistencia.value = typeof producto.existencia === 'number' ? producto.existencia : '';
 
       if (producto.imagenBlob) {
         blobFotoSeleccionada = producto.imagenBlob;
@@ -377,6 +393,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="tarjeta-producto__info">
           <p class="tarjeta-producto__nombre">${escaparHtml(producto.nombre)}</p>
           ${producto.categoria ? `<span class="tarjeta-producto__categoria">${escaparHtml(producto.categoria)}</span>` : ''}
+          <span class="tarjeta-producto__datos">${escaparHtml([producto.sku, producto.ubicacion ? 'Ubic. ' + producto.ubicacion : '', typeof producto.existencia === 'number' ? 'Exist. ' + producto.existencia : ''].filter(Boolean).join(' · '))}</span>
           <span class="tarjeta-producto__precio">${formatearPrecio(producto.precio)}</span>
         </div>
         <div class="tarjeta-producto__acciones">

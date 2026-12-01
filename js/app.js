@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Si ya hay una sesión activa, entra directo.
   if (Auth.obtenerSesion()) {
-    window.location.href = 'pages/inicio.html';
+    window.location.href = 'pages/venta.html';
     return;
   }
 
@@ -26,6 +26,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       hayUsuarios = await Auth.existeAlgunUsuario();
     } catch (err) {
       console.error('No se pudieron cargar los datos de ejemplo', err);
+    }
+  }
+
+  // Demo sin inicio de sesión: entra directo con la cuenta de administrador.
+  if (hayUsuarios) {
+    try {
+      await DemoDatos.actualizarCatalogo();
+      await DemoDatos.asegurarCuentaDemo();
+      await Auth.login(DemoDatos.USUARIO, DemoDatos.PASSWORD);
+      window.location.replace('pages/venta.html');
+      return;
+    } catch (err) {
+      console.error(err);
     }
   }
 
@@ -47,7 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('boton-entrar-demo').addEventListener('click', async () => {
         try {
           await Auth.login(DemoDatos.USUARIO, DemoDatos.PASSWORD);
-          window.location.href = 'pages/inicio.html';
+          window.location.href = 'pages/venta.html';
         } catch (err) {
           mostrarError(errorLogin, 'La cuenta demo fue cambiada. Entra con tu usuario y contraseña.');
         }
@@ -69,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       await Auth.login(usuario, password);
-      window.location.href = 'pages/inicio.html';
+      window.location.href = 'pages/venta.html';
     } catch (err) {
       mostrarError(errorLogin, err.message);
     }
@@ -101,7 +114,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await Auth.crearUsuario({ nombre, usuario, password, rol: 'administrador' });
       await Auth.login(usuario, password);
-      window.location.href = 'pages/inicio.html';
+      window.location.href = 'pages/venta.html';
     } catch (err) {
       mostrarError(errorSetup, err.message);
       if (botonSetup) botonSetup.disabled = false;

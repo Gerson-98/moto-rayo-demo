@@ -9,10 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!sesion) return;
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const fondoRecibo = document.getElementById('fondo-recibo');
   const reciboContenidoEl = document.getElementById('recibo-contenido');
@@ -333,6 +330,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     await DB.actualizar(DB.STORES.VENTAS, ventaActualizada);
+
+    // Las piezas de una venta cancelada regresan a la bodega.
+    try {
+      const detalle = await DB.obtenerPorIndice(DB.STORES.DETALLE_VENTA, 'ventaId', venta.id);
+      for (const linea of detalle) {
+        const prod = await DB.obtenerPorId(DB.STORES.PRODUCTOS, linea.productoId);
+        if (prod && typeof prod.existencia === 'number') {
+          prod.existencia += linea.cantidad || 0;
+          await DB.actualizar(DB.STORES.PRODUCTOS, prod);
+        }
+      }
+    } catch (err) {
+      console.error('No se pudo devolver la existencia', err);
+    }
 
     const indice = todasLasVentas.findIndex((v) => v.id === venta.id);
     if (indice !== -1) todasLasVentas[indice] = ventaActualizada;

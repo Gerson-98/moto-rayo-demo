@@ -8,10 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
   Auth.aplicarPermisosNav(sesion);
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const avisoCajaCerradaEl = document.getElementById('aviso-caja-cerrada');
   const ventaLayoutEl = document.getElementById('venta-layout');
@@ -58,6 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let productos = [];
   let categoriaActiva = 'Todos';
+  let enModoCobro = false;
   let carrito = []; // { lineaId, productoId, nombre, precio, cantidad, extra, nota }
   let siguienteLineaId = 1;
   let metodoPago = null;
@@ -300,6 +298,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---------- Carga de productos ----------
 
+  const motoMarcaEl = document.getElementById('moto-marca');
+  const motoModeloEl = document.getElementById('moto-modelo');
+  const motoAnioEl = document.getElementById('moto-anio');
+  const motoLimpiarEl = document.getElementById('moto-limpiar');
+  const resultadosConteoEl = document.getElementById('resultados-conteo');
+  const estadoVacioTextoEl = document.getElementById('venta-estado-vacio-texto');
+  const MOTOS = (typeof DemoDatos !== 'undefined' && DemoDatos.MOTOS) || {};
+
   async function cargarProductos() {
     const todos = await DB.obtenerTodos(DB.STORES.PRODUCTOS);
     productos = todos.filter((p) => p.activo !== false);
@@ -330,56 +336,205 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // ---------- Filtro por moto (marca → modelo → año) ----------
+
+  function llenarSelect(select, primera, valores) {
+    select.innerHTML = `<option value="">${primera}</option>` +
+      valores.map((v) => `<option value="${escaparHtml(String(v))}">${escaparHtml(String(v))}</option>`).join('');
+  }
+
+  llenarSelect(motoMarcaEl, 'Marca', Object.keys(MOTOS).sort());
+
+  motoMarcaEl.addEventListener('change', () => {
+    const modelos = MOTOS[motoMarcaEl.value] ? Object.keys(MOTOS[motoMarcaEl.value]).sort() : [];
+    llenarSelect(motoModeloEl, 'Modelo', modelos);
+    motoModeloEl.disabled = modelos.length === 0;
+    llenarSelect(motoAnioEl, 'Año', []);
+    motoAnioEl.disabled = true;
+    renderizarGrilla();
+  });
+
+  motoModeloEl.addEventListener('change', () => {
+    const rango = (MOTOS[motoMarcaEl.value] || {})[motoModeloEl.value];
+    const anios = [];
+    if (rango) for (let a = rango[1]; a >= rango[0]; a--) anios.push(a);
+    llenarSelect(motoAnioEl, 'Año', anios);
+    motoAnioEl.disabled = anios.length === 0;
+    renderizarGrilla();
+  });
+
+  motoAnioEl.addEventListener('change', () => renderizarGrilla());
+
+  motoLimpiarEl.addEventListener('click', () => {
+    motoMarcaEl.value = '';
+    motoMarcaEl.dispatchEvent(new Event('change'));
+  });
+
+  function filtroMoto() {
+    if (!motoMarcaEl.value) return null;
+    return {
+      marca: motoMarcaEl.value,
+      modelo: motoModeloEl.value,
+      anio: motoAnioEl.value ? parseInt(motoAnioEl.value, 10) : null,
+    };
+  }
+
+  function textoMoto(f) {
+    return [f.marca, f.modelo, f.anio].filter(Boolean).join(' ');
+  }
+
+  // 2 = hecho para esa moto, 1 = universal, 0 = no le queda.
+  function compatibilidad(producto, f) {
+    const lista = Array.isArray(producto.compatibles) ? producto.compatibles : [];
+    if (!f) return 1;
+    if (lista.includes('*')) return 1;
+    const sirve = lista.some((c) => {
+      const [marca, modelo, desde, hasta] = String(c).split('|');
+      if (marca !== f.marca) return false;
+      if (f.modelo && modelo !== f.modelo) return false;
+      if (f.anio && desde && hasta && (f.anio < +desde || f.anio > +hasta)) return false;
+      return true;
+    });
+    return sirve ? 2 : 0;
+  }
+
+  function textoCompatibles(producto) {
+    const lista = Array.isArray(producto.compatibles) ? producto.compatibles : [];
+    if (lista.length === 0) return '';
+    if (lista.includes('*')) return 'Universal';
+    const nombres = lista.map((c) => String(c).split('|').slice(0, 2).join(' '));
+    return Array.from(new Set(nombres)).join(' · ');
+  }
+
+  function existenciaDe(producto) {
+    return typeof producto.existencia === 'number' ? producto.existencia : null;
+  }
+
+  function enCarrito(productoId) {
+    return carrito.filter((l) => l.productoId === productoId).reduce((a, l) => a + l.cantidad, 0);
+  }
+
+  // ---------- Resultados (lista densa) ----------
+
+  let visiblesActuales = [];
+
   buscadorVentaEl.addEventListener('input', () => renderizarGrilla());
 
+  // Enter con código exacto (o un solo resultado) agrega directo: sirve
+  // igual con lector de código de barras.
+  buscadorVentaEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = normalizarTexto(buscadorVentaEl.value.trim());
+    if (!q) return;
+    const exacto = productos.find((p) => p.sku && normalizarTexto(p.sku) === q);
+    const elegido = exacto || (visiblesActuales.length === 1 ? visiblesActuales[0] : null);
+    if (elegido) {
+      if (agregarAlCarrito(elegido)) {
+        buscadorVentaEl.value = '';
+        renderizarGrilla();
+      }
+    } else {
+      mostrarError('No se encontró un repuesto con ese código.');
+    }
+  });
+
   function renderizarGrilla() {
+    const f = filtroMoto();
+    motoLimpiarEl.classList.toggle('oculto', !f);
+    document.getElementById('filtro-moto').classList.toggle('filtro-moto--activo', !!f);
+
     const porCategoria =
       categoriaActiva === 'Todos'
         ? productos
         : productos.filter((p) => (p.categoria || '').trim() === categoriaActiva);
 
-    const busqueda = normalizarTexto(buscadorVentaEl.value.trim());
-    const visibles = busqueda
-      ? porCategoria.filter((p) => normalizarTexto(p.nombre).includes(busqueda))
-      : porCategoria;
+    const terminos = normalizarTexto(buscadorVentaEl.value.trim()).split(/\s+/).filter(Boolean);
+    let visibles = porCategoria.filter((p) => {
+      if (terminos.length === 0) return true;
+      const texto = normalizarTexto(
+        [p.nombre, p.sku, p.categoria, p.ubicacion, textoCompatibles(p)].filter(Boolean).join(' ')
+      );
+      return terminos.every((t) => texto.includes(t));
+    });
+
+    if (f) {
+      visibles = visibles
+        .map((p) => ({ p, c: compatibilidad(p, f) }))
+        .filter((x) => x.c > 0)
+        .sort((a, b) => b.c - a.c || a.p.nombre.localeCompare(b.p.nombre))
+        .map((x) => x.p);
+    }
+    visiblesActuales = visibles;
 
     // Se revocan las URLs de fotos del render anterior para no acumular memoria.
     urlsFotosGrilla.forEach((url) => URL.revokeObjectURL(url));
     urlsFotosGrilla = [];
-
     grillaEl.innerHTML = '';
 
+    const especificos = f ? visibles.filter((p) => compatibilidad(p, f) === 2).length : 0;
+    resultadosConteoEl.innerHTML = f
+      ? `<b>${especificos}</b> para ${escaparHtml(textoMoto(f))} <span>+ ${visibles.length - especificos} universales</span>`
+      : `<b>${visibles.length}</b> repuestos`;
+
     if (visibles.length === 0) {
+      estadoVacioTextoEl.textContent = f
+        ? `No hay repuestos que coincidan para ${textoMoto(f)}.`
+        : 'No hay repuestos que coincidan con la búsqueda.';
       estadoVacioProductosEl.classList.remove('oculto');
       return;
     }
     estadoVacioProductosEl.classList.add('oculto');
 
     visibles.forEach((producto) => {
-      const tarjeta = document.createElement('button');
-      tarjeta.type = 'button';
-      tarjeta.className = 'tarjeta-venta-producto';
+      const fila = document.createElement('button');
+      fila.type = 'button';
+      fila.setAttribute('role', 'listitem');
+      const existencia = existenciaDe(producto);
+      const agotado = existencia !== null && existencia <= 0;
+      const pocas = existencia !== null && existencia > 0 && existencia <= 5;
+      const compat = f ? compatibilidad(producto, f) : 0;
+      fila.className = 'fila-repuesto' + (agotado ? ' fila-repuesto--agotado' : '') + (compat === 2 ? ' fila-repuesto--compatible' : '');
 
-      let fotoHtml = '';
+      let fotoHtml = '<span class="fila-repuesto__foto fila-repuesto__foto--vacia">⚙</span>';
       if (producto.imagenBlob) {
         const url = URL.createObjectURL(producto.imagenBlob);
         urlsFotosGrilla.push(url);
-        fotoHtml = `<img src="${url}" class="tarjeta-venta-producto__foto" alt="" />`;
+        fotoHtml = `<img src="${url}" class="fila-repuesto__foto" alt="" loading="lazy" />`;
       }
+      const compatTexto = textoCompatibles(producto);
+      const cantidadEnTicket = enCarrito(producto.id);
 
-      tarjeta.innerHTML = `
+      fila.innerHTML = `
         ${fotoHtml}
-        <span class="tarjeta-venta-producto__nombre">${escaparHtml(producto.nombre)}</span>
-        <span class="tarjeta-venta-producto__precio">${formatearMoneda(producto.precio)}</span>
+        <span class="fila-repuesto__info">
+          <span class="fila-repuesto__sku">${escaparHtml(producto.sku || 'SIN CÓDIGO')}${compat === 2 ? '<span class="sello-compatible">✓ Le queda</span>' : ''}</span>
+          <span class="fila-repuesto__nombre">${escaparHtml(producto.nombre)}</span>
+          ${compatTexto ? `<span class="fila-repuesto__compat">${escaparHtml(compatTexto)}</span>` : ''}
+        </span>
+        <span class="fila-repuesto__ubic">${producto.ubicacion ? escaparHtml(producto.ubicacion) : '—'}</span>
+        <span class="fila-repuesto__exis ${agotado ? 'exis--cero' : pocas ? 'exis--poca' : 'exis--ok'}">${existencia === null ? '—' : agotado ? 'Agotado' : existencia}</span>
+        <span class="fila-repuesto__precio">${formatearMoneda(producto.precio)}</span>
+        <span class="fila-repuesto__mas" aria-hidden="true">${cantidadEnTicket > 0 ? cantidadEnTicket : '+'}</span>
       `;
-      tarjeta.addEventListener('click', () => agregarAlCarrito(producto));
-      grillaEl.appendChild(tarjeta);
+      fila.setAttribute('aria-label', `Agregar ${producto.nombre}, ${formatearMoneda(producto.precio)}`);
+      fila.addEventListener('click', () => {
+        agregarAlCarrito(producto);
+      });
+      grillaEl.appendChild(fila);
     });
   }
 
   // ---------- Carrito ----------
 
   function agregarAlCarrito(producto) {
+    const existencia = existenciaDe(producto);
+    if (existencia !== null && enCarrito(producto.id) + 1 > existencia) {
+      mostrarError(existencia <= 0
+        ? `${producto.nombre}: no hay existencia.`
+        : `${producto.nombre}: solo hay ${existencia} en bodega.`);
+      return false;
+    }
     // Solo se suma a la línea "normal" (sin extra ni nota) del producto:
     // las líneas con extra son unidades distintas y no se mezclan.
     const linea = carrito.find(
@@ -399,6 +554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
     renderizarCarrito();
+    return true;
   }
 
   // ---------- Modal de extra/nota por línea ----------
@@ -501,6 +657,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   function cambiarCantidad(lineaId, delta) {
     const linea = carrito.find((l) => l.lineaId === lineaId);
     if (!linea) return;
+    if (delta > 0) {
+      const producto = productos.find((p) => p.id === linea.productoId);
+      const existencia = producto ? existenciaDe(producto) : null;
+      if (existencia !== null && enCarrito(linea.productoId) + delta > existencia) {
+        mostrarError(`${linea.nombre}: solo hay ${existencia} en bodega.`);
+        return;
+      }
+    }
     linea.cantidad += delta;
     if (linea.cantidad <= 0) {
       carrito = carrito.filter((l) => l.lineaId !== lineaId);
@@ -578,6 +742,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     carritoTotalMontoEl.textContent = formatearMoneda(calcularTotal());
     if (metodoPago === 'efectivo') actualizarVuelto();
     ocultarError();
+    if (carrito.length === 0 && enModoCobro) mostrarModoCobro(false);
+    renderizarGrilla();
   }
 
   function limpiarCamposDomicilio() {
@@ -743,6 +909,148 @@ document.addEventListener('DOMContentLoaded', async () => {
     ventaErrorEl.classList.remove('visible');
   }
 
+  // ---------- Cotización → venta ----------
+  // La cotización es el ticket antes de cobrar. Se puede guardar (queda en
+  // Ajustes, registro 'cotizaciones', y así entra en el respaldo), volver a
+  // cargarla después y convertirla en venta con "Convertir en venta".
+
+  const seccionCobroEl = document.getElementById('seccion-cobro');
+  const accionesCotizacionEl = document.getElementById('acciones-cotizacion');
+  const ticketTituloEl = document.getElementById('ticket-titulo');
+  const conteoCotizacionesEl = document.getElementById('conteo-cotizaciones');
+  const fondoCotizacionesEl = document.getElementById('fondo-cotizaciones');
+  const listaCotizacionesEl = document.getElementById('lista-cotizaciones');
+  const cotizacionesVacioEl = document.getElementById('cotizaciones-vacio');
+  let cotizacionCargadaId = null;
+
+  function mostrarModoCobro(activo) {
+    enModoCobro = activo;
+    seccionCobroEl.classList.toggle('oculto', !activo);
+    accionesCotizacionEl.classList.toggle('oculto', activo);
+    ticketTituloEl.textContent = activo ? 'Cobro' : 'Cotización';
+    document.querySelector('.venta-carrito').classList.toggle('venta-carrito--cobro', activo);
+  }
+
+  document.getElementById('boton-convertir-venta').addEventListener('click', () => {
+    if (carrito.length === 0) {
+      mostrarError('Agrega al menos un repuesto a la cotización.');
+      return;
+    }
+    mostrarModoCobro(true);
+    seccionCobroEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  document.getElementById('boton-volver-cotizacion').addEventListener('click', () => mostrarModoCobro(false));
+
+  async function leerCotizaciones() {
+    try {
+      const reg = await DB.obtenerPorId(DB.STORES.AJUSTES, 'cotizaciones');
+      return reg && Array.isArray(reg.lista) ? reg.lista : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  async function guardarCotizaciones(lista) {
+    await DB.actualizar(DB.STORES.AJUSTES, { id: 'cotizaciones', lista });
+    conteoCotizacionesEl.textContent = String(lista.length);
+  }
+
+  async function actualizarConteoCotizaciones() {
+    conteoCotizacionesEl.textContent = String((await leerCotizaciones()).length);
+  }
+
+  document.getElementById('boton-guardar-cotizacion').addEventListener('click', async () => {
+    if (carrito.length === 0) {
+      mostrarError('Agrega al menos un repuesto a la cotización.');
+      return;
+    }
+    const cliente = obtenerClienteSeleccionado();
+    const f = filtroMoto();
+    const lista = await leerCotizaciones();
+    const cot = {
+      id: cotizacionCargadaId || Date.now(),
+      fecha: Date.now(),
+      clienteId: cliente ? cliente.id : null,
+      clienteNombre: cliente ? cliente.nombre : '',
+      moto: f ? textoMoto(f) : '',
+      lineas: carrito.map((l) => ({ ...l })),
+      total: calcularSubtotalProductos(),
+    };
+    const i = lista.findIndex((c) => c.id === cot.id);
+    if (i >= 0) lista[i] = cot; else lista.unshift(cot);
+    await guardarCotizaciones(lista);
+    carrito = [];
+    cotizacionCargadaId = null;
+    limpiarCamposDomicilio();
+    renderizarCarrito();
+    mostrarAviso('Cotización guardada. La encuentras en "Guardadas".');
+  });
+
+  function mostrarAviso(texto) {
+    let aviso = document.getElementById('aviso-flotante');
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.id = 'aviso-flotante';
+      aviso.className = 'aviso-flotante';
+      aviso.setAttribute('role', 'status');
+      document.body.appendChild(aviso);
+    }
+    aviso.textContent = texto;
+    aviso.classList.add('visible');
+    clearTimeout(mostrarAviso.t);
+    mostrarAviso.t = setTimeout(() => aviso.classList.remove('visible'), 2600);
+  }
+
+  async function abrirCotizaciones() {
+    const lista = await leerCotizaciones();
+    listaCotizacionesEl.innerHTML = '';
+    cotizacionesVacioEl.classList.toggle('oculto', lista.length > 0);
+    lista.forEach((cot) => {
+      const fila = document.createElement('div');
+      fila.className = 'fila-cotizacion';
+      const fecha = new Date(cot.fecha).toLocaleString('es-GT', { dateStyle: 'medium', timeStyle: 'short' });
+      const piezas = cot.lineas.reduce((a, l) => a + l.cantidad, 0);
+      fila.innerHTML = `
+        <div class="fila-cotizacion__info">
+          <strong>${escaparHtml(cot.clienteNombre || 'Cliente de mostrador')}</strong>
+          <span>${escaparHtml(fecha)} · ${piezas} ${piezas === 1 ? 'pieza' : 'piezas'}${cot.moto ? ' · ' + escaparHtml(cot.moto) : ''}</span>
+        </div>
+        <span class="fila-cotizacion__total">${formatearMoneda(cot.total || 0)}</span>
+        <button type="button" class="boton boton-primario boton-ancho-auto" data-accion="cargar">Cargar</button>
+        <button type="button" class="boton-icono boton-icono--eliminar" data-accion="borrar" aria-label="Eliminar cotización">🗑️</button>`;
+      fila.querySelector('[data-accion="cargar"]').addEventListener('click', () => cargarCotizacion(cot));
+      fila.querySelector('[data-accion="borrar"]').addEventListener('click', async () => {
+        if (!window.confirm('¿Eliminar esta cotización?')) return;
+        await guardarCotizaciones((await leerCotizaciones()).filter((c) => c.id !== cot.id));
+        if (cotizacionCargadaId === cot.id) cotizacionCargadaId = null;
+        abrirCotizaciones();
+      });
+      listaCotizacionesEl.appendChild(fila);
+    });
+    fondoCotizacionesEl.classList.remove('oculto');
+  }
+
+  function cargarCotizacion(cot) {
+    carrito = cot.lineas.map((l) => {
+      const p = productos.find((x) => x.id === l.productoId);
+      return { ...l, lineaId: siguienteLineaId++, precio: p ? p.precio : l.precio };
+    });
+    cotizacionCargadaId = cot.id;
+    ventaClienteSelectEl.value = cot.clienteId ? String(cot.clienteId) : '';
+    ventaClienteSelectEl.dispatchEvent(new Event('change'));
+    fondoCotizacionesEl.classList.add('oculto');
+    mostrarModoCobro(false);
+    renderizarCarrito();
+    mostrarAviso('Cotización cargada. Toca "Convertir en venta" para cobrarla.');
+  }
+
+  document.getElementById('boton-cotizaciones').addEventListener('click', abrirCotizaciones);
+  document.getElementById('boton-cerrar-cotizaciones-x').addEventListener('click', () => fondoCotizacionesEl.classList.add('oculto'));
+  fondoCotizacionesEl.addEventListener('click', (e) => {
+    if (e.target === fondoCotizacionesEl) fondoCotizacionesEl.classList.add('oculto');
+  });
+
   // ---------- Confirmar venta ----------
 
   botonConfirmarEl.addEventListener('click', async () => {
@@ -844,6 +1152,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
 
+      // Descuenta de la existencia en bodega.
+      const porProducto = new Map();
+      carrito.forEach((l) => porProducto.set(l.productoId, (porProducto.get(l.productoId) || 0) + l.cantidad));
+      for (const [productoId, cantidad] of porProducto) {
+        const prod = await DB.obtenerPorId(DB.STORES.PRODUCTOS, productoId);
+        if (prod && typeof prod.existencia === 'number') {
+          prod.existencia = Math.max(0, prod.existencia - cantidad);
+          await DB.actualizar(DB.STORES.PRODUCTOS, prod);
+        }
+      }
+      if (cotizacionCargadaId) {
+        await guardarCotizaciones((await leerCotizaciones()).filter((c) => c.id !== cotizacionCargadaId));
+        cotizacionCargadaId = null;
+      }
+
       mostrarRecibo({
         numeroRecibo,
         fecha,
@@ -872,6 +1195,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       resultadoVueltoEl.classList.add('oculto');
       actualizarCamposDePagoElectronico();
       limpiarCamposDomicilio();
+      mostrarModoCobro(false);
+      await cargarProductos();
       renderizarCarrito();
     } catch (err) {
       mostrarError('No se pudo registrar la venta. Intenta de nuevo.');
@@ -1212,6 +1537,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   await cargarProductos();
+  await actualizarConteoCotizaciones();
   await cargarClientes();
   await cargarBancos();
   await cargarAjustes();

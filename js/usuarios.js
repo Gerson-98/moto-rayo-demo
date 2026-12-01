@@ -7,10 +7,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!sesion) return;
 
   document.getElementById('nombre-usuario-activo').textContent = sesion.nombre;
-  document.getElementById('boton-salir').addEventListener('click', () => {
-    Auth.logout();
-    window.location.href = '../index.html';
-  });
+  Perfil.iniciar(sesion);
 
   const listaEl = document.getElementById('lista-usuarios');
   const estadoVacioEl = document.getElementById('estado-vacio');

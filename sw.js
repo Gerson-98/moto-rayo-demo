@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moto-rayo-v3';
+const CACHE_NAME = 'moto-rayo-v4';
 
 const ARCHIVOS_ESTATICOS = [
   './',
@@ -35,7 +35,40 @@ const ARCHIVOS_ESTATICOS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/logo.svg'
+  './icons/logo.svg',
+  './creditos.html',
+  './img/productos/aceite-4t.webp',
+  './img/productos/amortiguador.webp',
+  './img/productos/bateria.webp',
+  './img/productos/bujia-iridio.webp',
+  './img/productos/bujia.webp',
+  './img/productos/cadena-428.webp',
+  './img/productos/casco-cross.webp',
+  './img/productos/casco-retro.webp',
+  './img/productos/disco-delantero.webp',
+  './img/productos/disco-trasero.webp',
+  './img/productos/escape.webp',
+  './img/productos/espejo-cromado.webp',
+  './img/productos/espejo-negro.webp',
+  './img/productos/faro-led.webp',
+  './img/productos/filtro-aceite.webp',
+  './img/productos/filtro-aire.webp',
+  './img/productos/foco-h4.webp',
+  './img/productos/guantes-cuero.webp',
+  './img/productos/guantes-racing.webp',
+  './img/productos/guantes-touring.webp',
+  './img/productos/kit-arrastre.webp',
+  './img/productos/llanta-delantera.webp',
+  './img/productos/llanta-mixta.webp',
+  './img/productos/llanta-trasera.webp',
+  './img/productos/lubricante-cadena.webp',
+  './img/productos/manubrio.webp',
+  './img/productos/palancas.webp',
+  './img/productos/pastillas-delanteras.webp',
+  './img/productos/pastillas-traseras.webp',
+  './img/productos/stop-trasero.webp',
+  './img/productos/tubo-neumatico.webp',
+  './img/productos/zapatas-traseras.webp'
 ];
 
 self.addEventListener('install', (event) => {

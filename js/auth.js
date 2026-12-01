@@ -10,7 +10,7 @@
  * `crypto.getRandomValues` sí funciona siempre, por eso se sigue usando.
  */
 
-const SESSION_KEY = 'ventpro_sesion';
+const SESSION_KEY = 'moto_rayo_sesion';
 // Se usa localStorage (no sessionStorage): en un "Add to Home Screen" de iOS,
 // el sistema puede cerrar el proceso de la app en segundo plano para ahorrar
 // memoria, y sessionStorage se pierde con eso — obligando a iniciar sesión
@@ -182,3 +182,66 @@ const Auth = {
 };
 
 window.Auth = Auth;
+
+/**
+ * Perfil — Botón de perfil del encabezado. La demo entra sin contraseña;
+ * desde aquí se cambia de usuario (cajero, administrador) con un toque.
+ */
+const Perfil = {
+  iniciar(sesion) {
+    const boton = document.getElementById('boton-perfil');
+    if (!boton) return;
+    const inicial = boton.querySelector('.perfil-chip__inicial');
+    if (inicial) inicial.textContent = (sesion.nombre || '?').trim().charAt(0).toUpperCase();
+    boton.addEventListener('click', () => this.abrir(sesion));
+  },
+
+  async abrir(sesion) {
+    let fondo = document.getElementById('fondo-perfil');
+    if (!fondo) {
+      fondo = document.createElement('div');
+      fondo.id = 'fondo-perfil';
+      fondo.className = 'fondo-modal';
+      fondo.innerHTML = `
+        <div class="tarjeta-modal tarjeta-perfil">
+          <button type="button" class="boton-cerrar-modal-x" data-cerrar>✕</button>
+          <h3>Cambiar de perfil</h3>
+          <p class="tarjeta-perfil__ayuda">Toca un usuario para trabajar con su perfil.</p>
+          <div class="lista-perfiles" id="lista-perfiles"></div>
+          <a class="enlace-creditos" href="${location.pathname.includes('/pages/') ? '../' : ''}creditos.html">Créditos de las fotos</a>
+        </div>`;
+      document.body.appendChild(fondo);
+      fondo.addEventListener('click', (e) => {
+        if (e.target === fondo || e.target.hasAttribute('data-cerrar')) fondo.classList.add('oculto');
+      });
+    }
+    const lista = fondo.querySelector('#lista-perfiles');
+    const usuarios = (await Auth.listarUsuarios()).filter((u) => u.activo !== false);
+    lista.innerHTML = '';
+    usuarios.forEach((u) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opcion-perfil' + (u.id === sesion.id ? ' activo' : '');
+      const rol = Auth.esAdministrador(u) ? 'Administrador' : 'Cajero';
+      b.innerHTML = '<span class="opcion-perfil__inicial"></span><span class="opcion-perfil__nombre"></span><span class="opcion-perfil__rol"></span>';
+      b.querySelector('.opcion-perfil__inicial').textContent = (u.nombre || '?').charAt(0).toUpperCase();
+      b.querySelector('.opcion-perfil__nombre').textContent = u.nombre;
+      b.querySelector('.opcion-perfil__rol').textContent = u.id === sesion.id ? rol + ' · en uso' : rol;
+      b.addEventListener('click', () => {
+        Auth.entrarComo(u);
+        location.reload();
+      });
+      lista.appendChild(b);
+    });
+    fondo.classList.remove('oculto');
+  },
+};
+
+// Demo: cambia de perfil sin pedir contraseña.
+Auth.entrarComo = function (u) {
+  const sesion = { id: u.id, nombre: u.nombre, usuario: u.usuario, rol: u.rol };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(sesion));
+  return sesion;
+};
+
+window.Perfil = Perfil;

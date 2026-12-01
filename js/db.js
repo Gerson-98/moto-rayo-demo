@@ -3,7 +3,8 @@
  * Un solo módulo controla el esquema; todas las páginas importan de aquí.
  */
 
-const DB_NAME = 'VentProDB';
+// Nombre propio: en GitHub Pages varias demos comparten el mismo origen.
+const DB_NAME = 'MotoRayoDB';
 const DB_VERSION = 6;
 
 const STORES = {
